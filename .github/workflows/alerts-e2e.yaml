@@ -23,6 +23,8 @@ jobs:
     timeout-minutes: 25
     env:
       NS: smb-deal-bot
+      # Prometheus' HTTP API through the Kubernetes API server (its image has no shell tools to exec).
+      PROM: /api/v1/namespaces/monitoring/services/monitoring-kube-prometheus-prometheus:9090/proxy
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
@@ -48,8 +50,7 @@ jobs:
       - name: Prometheus loaded the rules
         run: |
           for i in $(seq 1 30); do
-            if kubectl -n monitoring exec prometheus-monitoring-kube-prometheus-prometheus-0 -c prometheus -- \
-                wget -qO- localhost:9090/api/v1/rules | grep -q DealBotJobFailed; then
+            if kubectl get --raw "$PROM/api/v1/rules" | grep -q DealBotJobFailed; then
               echo "rules loaded"; exit 0
             fi
             sleep 10
@@ -66,8 +67,7 @@ jobs:
       - name: DealBotJobFailed fires
         run: |
           for i in $(seq 1 40); do
-            alerts=$(kubectl -n monitoring exec prometheus-monitoring-kube-prometheus-prometheus-0 -c prometheus -- \
-              wget -qO- localhost:9090/api/v1/alerts)
+            alerts=$(kubectl get --raw "$PROM/api/v1/alerts")
             if echo "$alerts" | grep -q '"alertname":"DealBotJobFailed"' && echo "$alerts" | grep -q '"state":"firing"'; then
               echo "$alerts" | grep -o '"alertname":"DealBotJobFailed"[^}]*}' | head -1
               echo "DealBotJobFailed is firing"; exit 0
