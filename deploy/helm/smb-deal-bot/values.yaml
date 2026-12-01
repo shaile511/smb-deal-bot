@@ -32,6 +32,14 @@ postgres:
 networkPolicy:
   enabled: true
 
+# Alert rules (job failures, stale backups, crash loops) for kube-prometheus-stack. Off by default: the stack
+# needs about 1.5-2 GB of RAM. Setup: deploy/monitoring/README.md.
+monitoring:
+  enabled: false
+  # Labels the stack's Prometheus uses to pick up rules: by default, release=<the stack's Helm release name>.
+  ruleLabels:
+    release: monitoring
+
 # Services are switched on as they are built.
 leadRadar:
   enabled: false

@@ -115,6 +115,9 @@ By default the chart starts Postgres only. Turn a service on with `--set leadRad
   These backups live on the same cluster: they protect against mistakes and bad data, not against losing the
   cluster. See [ADR 0003](docs/adr/0003-pod-security-network-policy-backups.md).
 
+- **Alerts.** Optional Prometheus alerts post to Slack when a scheduled job fails, the backup goes stale or an app
+  crash-loops. They're unit-tested in CI. Setup: [deploy/monitoring](deploy/monitoring/README.md).
+
 ## Quality checks
 
 Every pull request runs, in GitHub Actions:
@@ -125,6 +128,8 @@ Every pull request runs, in GitHub Actions:
 - a deploy test: build the images, scan them with Trivy, install the whole chart into a throwaway kind
   cluster with the "restricted" Pod Security Standard enforced, check every app's health endpoint, run every
   CronJob once, take a database backup and restore it, and check that Postgres refuses pods it shouldn't trust
+- `promtool` checks and unit tests for the alert rules. When `deploy/` changes, the `alerts-e2e` workflow installs the
+  real monitoring stack, breaks the backup on purpose and waits for the alert
 
 Run the same checks locally from a service folder:
 

@@ -71,11 +71,19 @@ jobs:
       - name: Lint the chart
         run: helm lint --strict deploy/helm/smb-deal-bot --set leadRadar.enabled=true --set quoteDesk.enabled=true --set accountWatch.enabled=true
       - name: Render the chart
-        run: helm template smb-deal-bot deploy/helm/smb-deal-bot --set imageTag=ci --set leadRadar.enabled=true --set quoteDesk.enabled=true --set accountWatch.enabled=true > rendered.yaml
+        run: helm template smb-deal-bot deploy/helm/smb-deal-bot --set imageTag=ci --set leadRadar.enabled=true --set quoteDesk.enabled=true --set accountWatch.enabled=true --set monitoring.enabled=true > rendered.yaml
       - name: Validate against Kubernetes schemas
         run: |
           curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz
-          ./kubeconform -strict -summary rendered.yaml
+          # The second schema source covers CRDs such as the PrometheusRule.
+          ./kubeconform -strict -summary -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            rendered.yaml
+      - name: Check and unit-test the alert rules
+        run: |
+          curl -sSL https://github.com/prometheus/prometheus/releases/download/v3.15.1/prometheus-3.15.1.linux-amd64.tar.gz | tar xz
+          ./prometheus-3.15.1.linux-amd64/promtool check rules deploy/helm/smb-deal-bot/files/alerts.yaml
+          ./prometheus-3.15.1.linux-amd64/promtool test rules deploy/monitoring/tests/alerts-test.yaml
 
   # Build the three images, scan them, install the whole chart into a real Kubernetes cluster (kind, inside
   # this runner), and prove it works: every pod ready, every app answers its health check, every CronJob
