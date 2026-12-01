@@ -1,0 +1,52 @@
+# Prometheus alert rules for smb-deal-bot. Metrics come from kube-state-metrics (part of kube-prometheus-stack).
+# The chart wraps this file in a PrometheusRule when monitoring.enabled=true. CI checks it with
+# `promtool check rules` and unit-tests it with deploy/monitoring/tests/alerts-test.yaml.
+groups:
+  - name: smb-deal-bot.jobs
+    rules:
+      - alert: DealBotJobFailed
+        # A run of one of the scheduled jobs gave up (all retries failed): follow-ups, renewals, digest or backup.
+        expr: |
+          kube_job_status_failed{job_name=~"(quote-desk-followups|account-watch-daily|account-watch-digest|postgres-backup)-.*"} > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Scheduled job {{ $labels.job_name }} failed"
+          description: >-
+            Read why with: kubectl -n {{ $labels.namespace }} logs job/{{ $labels.job_name }}.
+            The alert clears when the failed job is deleted or ages out of the CronJob's history.
+
+      - alert: DealBotDailyJobStale
+        # The daily jobs haven't succeeded in over a day: reps are missing follow-ups or renewals silently.
+        expr: |
+          time() - kube_cronjob_status_last_successful_time{cronjob=~"quote-desk-followups|account-watch-daily"} > 26 * 3600
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.cronjob }} has not succeeded for over 26 hours"
+          description: "Check recent runs: kubectl -n {{ $labels.namespace }} get jobs"
+
+      - alert: DealBotBackupStale
+        # No good backup in over a day. Critical: this is the one that costs data.
+        expr: |
+          time() - kube_cronjob_status_last_successful_time{cronjob="postgres-backup"} > 26 * 3600
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "No successful Postgres backup for over 26 hours"
+          description: "Run one now: kubectl -n {{ $labels.namespace }} create job --from=cronjob/postgres-backup backup-now"
+
+  - name: smb-deal-bot.apps
+    rules:
+      - alert: DealBotPodRestarting
+        # An app or Postgres keeps restarting (crash loop or failing liveness probe).
+        expr: |
+          increase(kube_pod_container_status_restarts_total{container=~"lead-radar|quote-desk|account-watch|postgres"}[15m]) > 3
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.container }} restarted more than 3 times in 15 minutes"
+          description: "kubectl -n {{ $labels.namespace }} logs {{ $labels.pod }} --previous"

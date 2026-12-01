@@ -17,6 +17,8 @@ spec:
         {{- include "smb-deal-bot.labels" . | nindent 8 }}
         app.kubernetes.io/name: lead-radar
     spec:
+      {{- include "smb-deal-bot.podSecurity" . | nindent 6 }}
+      {{- include "smb-deal-bot.tmpVolume" . | nindent 6 }}
       containers:
         - name: lead-radar
           image: {{ include "smb-deal-bot.image" (dict "root" . "image" .Values.leadRadar.image) | quote }}
@@ -26,6 +28,7 @@ spec:
               containerPort: 8501
           # Optional keys: without them the app runs in demo mode (template drafts, Linear dry run).
           env:
+            {{- include "smb-deal-bot.tmpEnv" . | nindent 12 }}
             - name: ANTHROPIC_API_KEY
               valueFrom:
                 secretKeyRef:
@@ -63,6 +66,8 @@ spec:
             periodSeconds: 20
           resources:
             {{- toYaml .Values.leadRadar.resources | nindent 12 }}
+          {{- include "smb-deal-bot.containerSecurity" . | nindent 10 }}
+          {{- include "smb-deal-bot.tmpMount" . | nindent 10 }}
 ---
 apiVersion: v1
 kind: Service

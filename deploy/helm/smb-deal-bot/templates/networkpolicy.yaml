@@ -1,0 +1,55 @@
+{{- if .Values.networkPolicy.enabled }}
+# Default: nothing may connect to any pod in this release unless a rule below allows it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: smb-deal-bot-default-deny
+  labels:
+    {{- include "smb-deal-bot.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/part-of: smb-deal-bot
+  policyTypes: [Ingress]
+---
+# Postgres: only pods labelled smb-deal-bot/db-access=true in this namespace (Quote Desk, Account Watch, their
+# CronJobs and the backup job). Lead Radar has no database and cannot reach it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-allow-apps
+  labels:
+    {{- include "smb-deal-bot.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: postgres
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              smb-deal-bot/db-access: "true"
+      ports:
+        - port: 5432
+          protocol: TCP
+---
+# The web apps: their HTTP port only, from anywhere (an Ingress controller or kubectl port-forward).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: web-apps-allow-http
+  labels:
+    {{- include "smb-deal-bot.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [lead-radar, quote-desk, account-watch]
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - port: 8501
+          protocol: TCP
+{{- end }}

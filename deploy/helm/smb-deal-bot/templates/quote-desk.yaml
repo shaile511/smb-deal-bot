@@ -1,4 +1,5 @@
 {{- define "smb-deal-bot.quoteDeskEnv" }}
+{{ include "smb-deal-bot.tmpEnv" . }}
 # Optional keys: without them the app runs in demo mode (simple notes parser, follow-ups kept locally).
 - name: ANTHROPIC_API_KEY
   valueFrom:
@@ -54,7 +55,10 @@ spec:
       labels:
         {{- include "smb-deal-bot.labels" . | nindent 8 }}
         app.kubernetes.io/name: quote-desk
+        smb-deal-bot/db-access: "true"
     spec:
+      {{- include "smb-deal-bot.podSecurity" . | nindent 6 }}
+      {{- include "smb-deal-bot.tmpVolume" . | nindent 6 }}
       containers:
         - name: quote-desk
           image: {{ include "smb-deal-bot.image" (dict "root" . "image" .Values.quoteDesk.image) | quote }}
@@ -78,6 +82,8 @@ spec:
             periodSeconds: 20
           resources:
             {{- toYaml .Values.quoteDesk.resources | nindent 12 }}
+          {{- include "smb-deal-bot.containerSecurity" . | nindent 10 }}
+          {{- include "smb-deal-bot.tmpMount" . | nindent 10 }}
 ---
 apiVersion: v1
 kind: Service
@@ -115,8 +121,11 @@ spec:
           labels:
             {{- include "smb-deal-bot.labels" . | nindent 12 }}
             app.kubernetes.io/name: quote-desk-followups
+            smb-deal-bot/db-access: "true"
         spec:
           restartPolicy: Never
+          {{- include "smb-deal-bot.podSecurity" . | nindent 10 }}
+          {{- include "smb-deal-bot.tmpVolume" . | nindent 10 }}
           containers:
             - name: run-followups
               image: {{ include "smb-deal-bot.image" (dict "root" . "image" .Values.quoteDesk.image) | quote }}
@@ -126,4 +135,6 @@ spec:
                 {{- include "smb-deal-bot.quoteDeskEnv" . | nindent 16 }}
               resources:
                 {{- toYaml .Values.quoteDesk.resources | nindent 16 }}
+              {{- include "smb-deal-bot.containerSecurity" . | nindent 14 }}
+              {{- include "smb-deal-bot.tmpMount" . | nindent 14 }}
 {{- end }}

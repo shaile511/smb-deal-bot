@@ -1,0 +1,77 @@
+# Unit tests for the alert rules: feed made-up metric series, check which alerts fire and when.
+# Run: promtool test rules deploy/monitoring/tests/alerts-test.yaml
+rule_files:
+  - ../../helm/smb-deal-bot/files/alerts.yaml
+
+evaluation_interval: 1m
+
+tests:
+  - name: a failed follow-up job alerts after a minute; a failed job from an unrelated app does not
+    interval: 1m
+    input_series:
+      - series: 'kube_job_status_failed{namespace="smb-deal-bot", job_name="quote-desk-followups-29000000"}'
+        values: "0 1 1 1"
+      - series: 'kube_job_status_failed{namespace="other", job_name="someone-elses-job"}'
+        values: "1 1 1 1"
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: DealBotJobFailed
+        exp_alerts: [] # pending, not firing yet
+      - eval_time: 3m
+        alertname: DealBotJobFailed
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              namespace: smb-deal-bot
+              job_name: quote-desk-followups-29000000
+            exp_annotations:
+              summary: "Scheduled job quote-desk-followups-29000000 failed"
+              description: >-
+                Read why with: kubectl -n smb-deal-bot logs job/quote-desk-followups-29000000.
+                The alert clears when the failed job is deleted or ages out of the CronJob's history.
+
+  - name: a backup that last succeeded 27 hours ago is critical; one from an hour ago is fine
+    interval: 1m
+    input_series:
+      # Last success at t=0 for the stale one; the fresh one keeps reporting a recent success.
+      - series: 'kube_cronjob_status_last_successful_time{namespace="smb-deal-bot", cronjob="postgres-backup"}'
+        values: "0+0x1700"
+      - series: 'kube_cronjob_status_last_successful_time{namespace="smb-deal-bot", cronjob="account-watch-daily"}'
+        values: "0+60x1700"
+    alert_rule_test:
+      - eval_time: 25h
+        alertname: DealBotBackupStale
+        exp_alerts: []
+      - eval_time: 27h
+        alertname: DealBotBackupStale
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              namespace: smb-deal-bot
+              cronjob: postgres-backup
+            exp_annotations:
+              summary: "No successful Postgres backup for over 26 hours"
+              description: "Run one now: kubectl -n smb-deal-bot create job --from=cronjob/postgres-backup backup-now"
+      - eval_time: 27h
+        alertname: DealBotDailyJobStale
+        exp_alerts: []
+
+  - name: a crash-looping app alerts; a single restart does not
+    interval: 1m
+    input_series:
+      - series: 'kube_pod_container_status_restarts_total{namespace="smb-deal-bot", pod="quote-desk-abc", container="quote-desk"}'
+        values: "0 1 2 3 4 5 6"
+      - series: 'kube_pod_container_status_restarts_total{namespace="smb-deal-bot", pod="lead-radar-abc", container="lead-radar"}'
+        values: "0 1 1 1 1 1 1"
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: DealBotPodRestarting
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              namespace: smb-deal-bot
+              pod: quote-desk-abc
+              container: quote-desk
+            exp_annotations:
+              summary: "quote-desk restarted more than 3 times in 15 minutes"
+              description: "kubectl -n smb-deal-bot logs quote-desk-abc --previous"

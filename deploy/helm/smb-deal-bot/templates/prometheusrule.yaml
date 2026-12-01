@@ -1,0 +1,15 @@
+{{- if .Values.monitoring.enabled }}
+# Alert rules for kube-prometheus-stack (needs its PrometheusRule CRD). Rules live in files/alerts.yaml so
+# promtool can test them directly.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: smb-deal-bot-alerts
+  labels:
+    {{- include "smb-deal-bot.labels" . | nindent 4 }}
+    {{- with .Values.monitoring.ruleLabels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  {{- .Files.Get "files/alerts.yaml" | nindent 2 }}
+{{- end }}

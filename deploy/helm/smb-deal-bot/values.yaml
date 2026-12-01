@@ -13,6 +13,12 @@ postgres:
   database: dealbot
   user: dealbot
   storage: 1Gi
+  # Nightly pg_dump to its own volume. Restore steps: docs/adr/0003 and the main README.
+  backup:
+    enabled: true
+    schedule: "0 6 * * *" # 06:00 UTC, 1 AM Eastern
+    keepDays: 7
+    storage: 1Gi
   resources:
     requests:
       cpu: 100m
@@ -20,6 +26,19 @@ postgres:
     limits:
       cpu: 500m
       memory: 512Mi
+
+# Only let pods talk to each other where a rule allows it (Postgres from the two apps that use it, HTTP to the
+# web apps). Needs a network plugin that enforces NetworkPolicy; kind's default one does.
+networkPolicy:
+  enabled: true
+
+# Alert rules (job failures, stale backups, crash loops) for kube-prometheus-stack. Off by default: the stack
+# needs about 1.5-2 GB of RAM. Setup: deploy/monitoring/README.md.
+monitoring:
+  enabled: false
+  # Labels the stack's Prometheus uses to pick up rules: by default, release=<the stack's Helm release name>.
+  ruleLabels:
+    release: monitoring
 
 # Services are switched on as they are built.
 leadRadar:
