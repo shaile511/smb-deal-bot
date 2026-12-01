@@ -75,16 +75,15 @@ python -m account_watch.cli digest --dry-run               # print the digest in
 From the repo root, with the kind cluster `kubernetes-lab` running:
 
 ```powershell
-docker build -t smb-deal-bot/account-watch:dev services/account-watch
-kind load docker-image smb-deal-bot/account-watch:dev --name kubernetes-lab
+git fetch origin main
 helm upgrade --install smb-deal-bot deploy/helm/smb-deal-bot -n smb-deal-bot `
+  --set imageTag=$(git rev-parse origin/main) `
   --set leadRadar.enabled=true --set quoteDesk.enabled=true --set accountWatch.enabled=true `
   --set quoteDesk.linearTeamKey=THE --set accountWatch.linearTeamKey=THE
-kubectl -n smb-deal-bot rollout restart deployment/account-watch
 kubectl -n smb-deal-bot port-forward svc/account-watch 8503:80
 ```
 
-Then open http://localhost:8503 and press **Load the sample book**. The restart is needed on later rebuilds because the image tag stays `:dev`. To run the jobs now instead of waiting for the schedule:
+Then open http://localhost:8503 and press **Load the sample book**. To run the jobs now instead of waiting for the schedule:
 
 ```powershell
 kubectl -n smb-deal-bot create job --from=cronjob/account-watch-daily daily-now

@@ -61,7 +61,7 @@ spec:
           restartPolicy: Never
           containers:
             - name: {{ .command }}
-              image: "{{ .root.Values.accountWatch.image.repository }}:{{ .root.Values.accountWatch.image.tag }}"
+              image: {{ include "smb-deal-bot.image" (dict "root" .root "image" .root.Values.accountWatch.image) | quote }}
               imagePullPolicy: {{ .root.Values.accountWatch.image.pullPolicy }}
               command: ["python", "-m", "account_watch.cli", {{ .command | quote }}]
               env:
@@ -90,7 +90,7 @@ spec:
     spec:
       containers:
         - name: account-watch
-          image: "{{ .Values.accountWatch.image.repository }}:{{ .Values.accountWatch.image.tag }}"
+          image: {{ include "smb-deal-bot.image" (dict "root" . "image" .Values.accountWatch.image) | quote }}
           imagePullPolicy: {{ .Values.accountWatch.image.pullPolicy }}
           ports:
             - name: http

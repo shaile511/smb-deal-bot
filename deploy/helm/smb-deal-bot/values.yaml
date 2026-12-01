@@ -3,6 +3,11 @@
 # Create it from .env (see README) so no key ever lives in this file.
 existingSecret: smb-deal-bot-secrets
 
+# Which build to run: the git commit SHA of main that CI built and pushed to GitHub Container Registry.
+# Required. Images are tagged by commit and never overwritten, so a new SHA is a new rollout and the
+# same SHA is always the same code. Example: --set imageTag=$(git rev-parse HEAD)
+imageTag: ""
+
 postgres:
   image: postgres:16-alpine
   database: dealbot
@@ -24,9 +29,9 @@ leadRadar:
   # that is blank too, the workspace's first team.
   linearTeamKey: ""
   image:
-    # Built locally and loaded into kind (see services/lead-radar/README.md).
-    repository: smb-deal-bot/lead-radar
-    tag: dev
+    repository: ghcr.io/shaile511/smb-deal-bot/lead-radar
+    # Empty: use imageTag above.
+    tag: ""
     pullPolicy: IfNotPresent
   resources:
     requests:
@@ -43,9 +48,9 @@ quoteDesk:
   # When the follow-up CronJob runs, in UTC. 13:00 UTC is 8 AM Eastern (9 AM in summer).
   followupSchedule: "0 13 * * *"
   image:
-    # Built locally and loaded into kind (see services/quote-desk/README.md).
-    repository: smb-deal-bot/quote-desk
-    tag: dev
+    repository: ghcr.io/shaile511/smb-deal-bot/quote-desk
+    # Empty: use imageTag above.
+    tag: ""
     pullPolicy: IfNotPresent
   resources:
     requests:
@@ -63,9 +68,9 @@ accountWatch:
   dailySchedule: "0 12 * * *"
   digestSchedule: "0 13 * * 1"
   image:
-    # Built locally and loaded into kind (see services/account-watch/README.md).
-    repository: smb-deal-bot/account-watch
-    tag: dev
+    repository: ghcr.io/shaile511/smb-deal-bot/account-watch
+    # Empty: use imageTag above.
+    tag: ""
     pullPolicy: IfNotPresent
   resources:
     requests:

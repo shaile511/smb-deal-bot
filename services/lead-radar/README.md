@@ -47,11 +47,12 @@ streamlit run lead_radar/app.py
 On the local Kubernetes cluster (see the main README for creating it):
 
 ```bash
-docker build -t smb-deal-bot/lead-radar:dev services/lead-radar
-kind load docker-image smb-deal-bot/lead-radar:dev --name smb-deal-bot
-helm upgrade --install smb-deal-bot deploy/helm/smb-deal-bot -n smb-deal-bot --set leadRadar.enabled=true
+helm upgrade --install smb-deal-bot deploy/helm/smb-deal-bot -n smb-deal-bot \
+  --set imageTag=$(git rev-parse origin/main) --set leadRadar.enabled=true
 kubectl -n smb-deal-bot port-forward svc/lead-radar 8501:80
 ```
+
+The image comes ready-built from GitHub Container Registry; see "Deploy a version" in the main README.
 
 Then open http://localhost:8501.
 

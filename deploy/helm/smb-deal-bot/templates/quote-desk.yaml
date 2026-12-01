@@ -57,7 +57,7 @@ spec:
     spec:
       containers:
         - name: quote-desk
-          image: "{{ .Values.quoteDesk.image.repository }}:{{ .Values.quoteDesk.image.tag }}"
+          image: {{ include "smb-deal-bot.image" (dict "root" . "image" .Values.quoteDesk.image) | quote }}
           imagePullPolicy: {{ .Values.quoteDesk.image.pullPolicy }}
           ports:
             - name: http
@@ -119,7 +119,7 @@ spec:
           restartPolicy: Never
           containers:
             - name: run-followups
-              image: "{{ .Values.quoteDesk.image.repository }}:{{ .Values.quoteDesk.image.tag }}"
+              image: {{ include "smb-deal-bot.image" (dict "root" . "image" .Values.quoteDesk.image) | quote }}
               imagePullPolicy: {{ .Values.quoteDesk.image.pullPolicy }}
               command: ["python", "-m", "quote_desk.cli", "run-followups"]
               env:
