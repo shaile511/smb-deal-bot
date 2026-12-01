@@ -74,10 +74,19 @@ spec:
                 - sh
                 - -euc
                 - |
+                  # pipefail: without it, a pg_dump that can't connect still "succeeds", because gzip
+                  # (the last command in the pipe) exits 0 and leaves a valid but empty file.
+                  set -o pipefail
+                  rm -f /backups/*.partial # leftovers from a failed run
                   file="/backups/$PGDATABASE-$(date -u +%Y-%m-%dT%H%M%SZ).sql.gz"
                   # Write to a temp name first so a failed dump never looks like a good backup.
                   pg_dump --no-owner --clean --if-exists | gzip > "$file.partial"
-                  gzip -t "$file.partial"
+                  # pg_dump writes this line last; an empty or truncated dump won't have it.
+                  ending="$(gunzip -c "$file.partial" | tail -n 5)"
+                  case "$ending" in
+                    *"PostgreSQL database dump complete"*) ;;
+                    *) echo "backup FAILED: dump is incomplete"; rm -f "$file.partial"; exit 1 ;;
+                  esac
                   mv "$file.partial" "$file"
                   echo "backup ok: $file ($(du -h "$file" | cut -f1))"
                   find /backups -name "$PGDATABASE-*.sql.gz" -mtime +"$KEEP_DAYS" -print -delete
