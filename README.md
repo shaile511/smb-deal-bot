@@ -61,26 +61,35 @@ kind create cluster --config deploy/kind/kind-config.yaml
 cp .env.example .env            # fill in your own keys; .env is never committed
 kubectl create namespace smb-deal-bot
 kubectl -n smb-deal-bot create secret generic smb-deal-bot-secrets --from-env-file=.env
-helm install smb-deal-bot deploy/helm/smb-deal-bot -n smb-deal-bot
+helm install smb-deal-bot deploy/helm/smb-deal-bot -n smb-deal-bot   # Postgres only; see below to add the apps
 kubectl -n smb-deal-bot get pods
 ```
+
+### Deploy a version
+
+Every merge to `main` that passes CI publishes all three images to GitHub Container Registry, tagged with
+that commit's SHA (for example `ghcr.io/shaile511/smb-deal-bot/quote-desk:826037f...`). A tag is never
+reused, so deploying means choosing a commit:
+
+```powershell
+git fetch origin main
+helm upgrade --install smb-deal-bot deploy/helm/smb-deal-bot -n smb-deal-bot `
+  --set imageTag=$(git rev-parse origin/main) `
+  --set leadRadar.enabled=true --set quoteDesk.enabled=true --set accountWatch.enabled=true `
+  --set quoteDesk.linearTeamKey=THE --set accountWatch.linearTeamKey=THE
+```
+
+A new SHA changes the pod spec, so Kubernetes rolls the pods by itself: no `rollout restart`. To roll back,
+run the same command with an older SHA, or `helm rollback smb-deal-bot -n smb-deal-bot`.
+
+To run images you built yourself (no registry), build and `kind load` them with any tag, then add
+`-f deploy/helm/values-local-images.yaml --set imageTag=<that tag>`. CI's deploy test does exactly this.
 
 ### On Windows or Mac with Docker Desktop
 
-No kind needed: Docker Desktop has Kubernetes built in. In Docker Desktop, open Settings > Kubernetes, tick **Enable Kubernetes**, choose **Kubeadm** (so the cluster can see images you build) and wait for the green "Kubernetes running" light. Install Helm with `winget install Helm.Helm` (Windows) or `brew install helm` (Mac). Then, from the repo root:
+No kind needed: Docker Desktop has Kubernetes built in. In Docker Desktop, open Settings > Kubernetes, tick **Enable Kubernetes** and wait for the green "Kubernetes running" light. Install Helm with `winget install Helm.Helm` (Windows) or `brew install helm` (Mac). Then, from the repo root, create the namespace and Secret as above and use the "Deploy a version" command. Reach an app with `kubectl -n smb-deal-bot port-forward svc/lead-radar 8501:80` and open http://localhost:8501. Remove everything with `helm uninstall smb-deal-bot -n smb-deal-bot`.
 
-```powershell
-docker build -t smb-deal-bot/lead-radar:dev services/lead-radar
-kubectl create namespace smb-deal-bot
-kubectl -n smb-deal-bot create secret generic smb-deal-bot-secrets --from-env-file=.env
-helm upgrade --install smb-deal-bot deploy/helm/smb-deal-bot -n smb-deal-bot --set leadRadar.enabled=true
-kubectl -n smb-deal-bot get pods
-kubectl -n smb-deal-bot port-forward svc/lead-radar 8501:80
-```
-
-Open http://localhost:8501. Stop with Ctrl+C; remove everything with `helm uninstall smb-deal-bot -n smb-deal-bot`.
-
-By default the chart starts Postgres only. Turn a service on with `--set leadRadar.enabled=true` (or `quoteDesk`, `accountWatch`); see each service README for building its image.
+By default the chart starts Postgres only. Turn a service on with `--set leadRadar.enabled=true` (or `quoteDesk`, `accountWatch`). `imageTag` is required whenever a service is on.
 
 ## Quality checks
 
@@ -89,6 +98,8 @@ Every pull request runs, in GitHub Actions:
 - `ruff check` and `ruff format --check` (one config, `ruff.toml`)
 - each service's tests with an 85% coverage floor, then a container image build
 - `helm lint --strict`, a full render, and kubeconform against the Kubernetes schemas
+- a deploy test: build the images, scan them with Trivy, install the whole chart into a throwaway kind
+  cluster, check every app's health endpoint and run every CronJob once
 
 Run the same checks locally from a service folder:
 

@@ -62,8 +62,6 @@ jobs:
         run: |
           echo "### ${{ matrix.service }} coverage" >> "$GITHUB_STEP_SUMMARY"
           python -m coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY" || echo "No coverage data." >> "$GITHUB_STEP_SUMMARY"
-      - name: Build the container image
-        run: docker build -t smb-deal-bot/${{ matrix.service }}:ci .
 
   helm:
     runs-on: ubuntu-latest
@@ -73,8 +71,76 @@ jobs:
       - name: Lint the chart
         run: helm lint --strict deploy/helm/smb-deal-bot --set leadRadar.enabled=true --set quoteDesk.enabled=true --set accountWatch.enabled=true
       - name: Render the chart
-        run: helm template smb-deal-bot deploy/helm/smb-deal-bot --set leadRadar.enabled=true --set quoteDesk.enabled=true --set accountWatch.enabled=true > rendered.yaml
+        run: helm template smb-deal-bot deploy/helm/smb-deal-bot --set imageTag=ci --set leadRadar.enabled=true --set quoteDesk.enabled=true --set accountWatch.enabled=true > rendered.yaml
       - name: Validate against Kubernetes schemas
         run: |
           curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz
           ./kubeconform -strict -summary rendered.yaml
+
+  # Build the three images, scan them, install the whole chart into a real Kubernetes cluster (kind, inside
+  # this runner), and prove it works: every pod ready, every app answers its health check, every CronJob
+  # completes when run by hand. Nothing is pushed anywhere.
+  deploy-test:
+    needs: [lint, test, helm]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NS: smb-deal-bot
+      TAG: ci-${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          cluster_name: ci
+      - name: Build the images
+        run: |
+          for svc in lead-radar quote-desk account-watch; do
+            docker build -q -t smb-deal-bot/$svc:$TAG services/$svc
+          done
+      - name: Scan the images for known vulnerabilities
+        # Fails only on CRITICAL issues that already have a fix: those are the ones a rebuild or bump can clear.
+        # HIGH and unfixed findings are listed in the log; the release workflow uploads the full report.
+        run: |
+          for svc in lead-radar quote-desk account-watch; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.76.1@sha256:790fd66d1697395d8693d1acaa1ea702406a20f109b6fc7bac8db623eca6c06c image \
+              --quiet --ignore-unfixed --severity CRITICAL --exit-code 1 smb-deal-bot/$svc:$TAG
+          done
+      - name: Load the images into kind
+        run: |
+          for svc in lead-radar quote-desk account-watch; do
+            kind load docker-image smb-deal-bot/$svc:$TAG --name ci
+          done
+      - name: Install the chart
+        run: |
+          kubectl create namespace $NS
+          # A throwaway password; no API keys, so every service runs in demo mode.
+          kubectl -n $NS create secret generic smb-deal-bot-secrets --from-literal=POSTGRES_PASSWORD="$(openssl rand -hex 16)"
+          helm install smb-deal-bot deploy/helm/smb-deal-bot -n $NS \
+            -f deploy/helm/values-local-images.yaml --set imageTag=$TAG \
+            --set leadRadar.enabled=true --set quoteDesk.enabled=true --set accountWatch.enabled=true \
+            --wait --timeout 5m
+          kubectl -n $NS get pods
+      - name: Every app answers its health check
+        run: |
+          for svc in lead-radar quote-desk account-watch; do
+            kubectl -n $NS run "probe-$svc" --rm -i --restart=Never --pod-running-timeout=2m --image=curlimages/curl:8.22.0@sha256:58adaa4e8dca9c988bae2aba4ab3434a0bb2da16bbe3f92dec39ec7785166777 -- \
+              curl -fsS --retry 5 --retry-connrefused "http://$svc/_stcore/health"
+            echo " <- $svc"
+          done
+      - name: Every CronJob completes when run by hand
+        run: |
+          for cj in quote-desk-followups account-watch-daily account-watch-digest; do
+            kubectl -n $NS create job "$cj-smoke" --from=cronjob/$cj
+          done
+          for cj in quote-desk-followups account-watch-daily account-watch-digest; do
+            kubectl -n $NS wait --for=condition=complete "job/$cj-smoke" --timeout=180s
+            kubectl -n $NS logs "job/$cj-smoke" | tail -5
+          done
+      - name: Show what went wrong
+        if: failure()
+        run: |
+          kubectl -n $NS get all
+          kubectl -n $NS describe pods | tail -n 80
+          for p in $(kubectl -n $NS get pods -o name); do echo "== $p"; kubectl -n $NS logs "$p" --all-containers --tail=40 || true; done
+          kubectl -n $NS get events --sort-by=.lastTimestamp | tail -n 40

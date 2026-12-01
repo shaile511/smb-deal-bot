@@ -19,7 +19,7 @@ spec:
     spec:
       containers:
         - name: lead-radar
-          image: "{{ .Values.leadRadar.image.repository }}:{{ .Values.leadRadar.image.tag }}"
+          image: {{ include "smb-deal-bot.image" (dict "root" . "image" .Values.leadRadar.image) | quote }}
           imagePullPolicy: {{ .Values.leadRadar.image.pullPolicy }}
           ports:
             - name: http

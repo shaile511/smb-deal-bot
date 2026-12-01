@@ -50,10 +50,8 @@ Each quote gets its number (Q-0001, Q-0002, ...) from the database when it is ma
 On the local Kubernetes cluster:
 
 ```bash
-docker build -t smb-deal-bot/quote-desk:dev services/quote-desk
-kind load docker-image smb-deal-bot/quote-desk:dev --name <your-cluster>
 helm upgrade --install smb-deal-bot deploy/helm/smb-deal-bot -n smb-deal-bot \
-  --set leadRadar.enabled=true --set quoteDesk.enabled=true
+  --set imageTag=$(git rev-parse origin/main) --set leadRadar.enabled=true --set quoteDesk.enabled=true
 kubectl -n smb-deal-bot port-forward svc/quote-desk 8502:80
 ```
 
