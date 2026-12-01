@@ -29,6 +29,17 @@ The scheduled jobs are the part of this project that works while nobody is looki
 A missed renewal reminder costs a customer, and a missed backup costs data. Monitoring the things that fail silently
 is the core of an on-call mindset.
 
+## What the test caught on day one
+
+The first time the end-to-end test stopped Postgres and ran a backup, the backup **succeeded**. The command was
+`pg_dump | gzip > file`, and a shell judges a pipe by its *last* command. `pg_dump` failed to connect, but `gzip`
+happily compressed nothing and exited 0, leaving a valid, empty backup file. A real outage would have produced a week
+of empty "successful" backups, and no alert would ever fire. The fix is `set -o pipefail` (the pipe fails if any part
+fails), plus a check that the dump ends with pg_dump's "dump complete" line.
+
+That's the best story in this repo for an interview: *the test that broke things on purpose found a bug that
+quietly defeated both the backup and its alert.*
+
 ## How to explain it in an interview
 
 > "I alert on outcomes, not on noise. The workloads that matter here are CronJobs, so the alerts use kube-state-metrics:
