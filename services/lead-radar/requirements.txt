@@ -1,6 +1,8 @@
 pandas==2.2.3
 Faker==30.8.2
-streamlit==1.40.1
+streamlit==1.67.0
+# Pulled in by streamlit; pinned to a release without the CRITICAL CVEs Trivy found in 11.x.
+pillow==13.0.0
 anthropic==2.14.0
 requests==2.32.3
 python-dotenv==1.0.1
