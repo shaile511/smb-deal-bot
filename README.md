@@ -1,5 +1,7 @@
 # smb-deal-bot
 
+[![ci](https://github.com/shaile511/smb-deal-bot/actions/workflows/ci.yaml/badge.svg)](https://github.com/shaile511/smb-deal-bot/actions/workflows/ci.yaml)
+
 Automation for the stages of a small-business (SMB) sales deal: prospecting, quoting, follow-up, onboarding and renewal.
 Three small services, all on made-up data, run together on Kubernetes from one Helm chart. Work is planned and tracked in Linear.
 
@@ -47,7 +49,7 @@ services/        one folder per service (Lead Radar, Quote Desk, Account Watch)
 data/            fake-data rules and sources (the generator is services/lead-radar/lead_radar/generate.py)
 deploy/helm/     one Helm chart for the whole stack
 deploy/kind/     config for a free local Kubernetes cluster
-docs/            planning notes, Linear setup
+docs/            planning notes, Linear setup, architecture decisions (docs/adr), plain-language notes (docs/learn)
 ```
 
 ## Run it locally on Kubernetes
@@ -79,6 +81,24 @@ kubectl -n smb-deal-bot port-forward svc/lead-radar 8501:80
 Open http://localhost:8501. Stop with Ctrl+C; remove everything with `helm uninstall smb-deal-bot -n smb-deal-bot`.
 
 By default the chart starts Postgres only. Turn a service on with `--set leadRadar.enabled=true` (or `quoteDesk`, `accountWatch`); see each service README for building its image.
+
+## Quality checks
+
+Every pull request runs, in GitHub Actions:
+
+- `ruff check` and `ruff format --check` (one config, `ruff.toml`)
+- each service's tests with an 85% coverage floor, then a container image build
+- `helm lint --strict`, a full render, and kubeconform against the Kubernetes schemas
+
+Run the same checks locally from a service folder:
+
+```
+pip install -r requirements-dev.txt ruff==0.17.6
+ruff check .. && ruff format --check ..
+python -m pytest -q tests --cov=<package> --cov-fail-under=85
+```
+
+Why each choice was made: [docs/adr](docs/adr).
 
 ## Project tracking
 

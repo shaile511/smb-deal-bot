@@ -1,9 +1,9 @@
 """Command line entry points. The CronJobs run `run-daily` and `digest`.
 
-    python -m account_watch.cli seed                      # load the sample book if the database is empty
-    python -m account_watch.cli import accounts.csv       # add accounts from a CSV
-    python -m account_watch.cli run-daily [--today D] [--dry-run]
-    python -m account_watch.cli digest [--today D] [--dry-run]
+python -m account_watch.cli seed                      # load the sample book if the database is empty
+python -m account_watch.cli import accounts.csv       # add accounts from a CSV
+python -m account_watch.cli run-daily [--today D] [--dry-run]
+python -m account_watch.cli digest [--today D] [--dry-run]
 """
 
 from __future__ import annotations

@@ -7,13 +7,21 @@ from quote_desk.quote import Needs, build_quote
 
 
 def dental():
-    return Needs(company="Maple Ridge Dental", locations=2, internet_speed=1000, phone_lines=12,
-                 mobile_lines=6, managed_wifi=True, backup_internet=True, term_months=36)
+    return Needs(
+        company="Maple Ridge Dental",
+        locations=2,
+        internet_speed=1000,
+        phone_lines=12,
+        mobile_lines=6,
+        managed_wifi=True,
+        backup_internet=True,
+        term_months=36,
+    )
 
 
 def test_list_price_is_sum_of_lines():
     q = build_quote(dental())
-    assert q.list_monthly == sum(l.monthly for l in q.lines)
+    assert q.list_monthly == sum(line.monthly for line in q.lines)
 
 
 def test_three_families_get_bundle_and_term_discounts():

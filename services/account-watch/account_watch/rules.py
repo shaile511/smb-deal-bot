@@ -23,15 +23,15 @@ ONBOARDING_WINDOW_DAYS = 90
 
 # Health starts at 100 and loses points for each warning sign; it never goes below 0.
 HEALTH_START = 100
-OVERDUE_STEP_POINTS = 15      # per onboarding step past its due date
-OVERDUE_STEP_CAP = 45         # at most this much from overdue steps
-TICKET_BANDS = ((6, 25), (3, 10))   # (at least this many tickets in 90 days, points lost)
+OVERDUE_STEP_POINTS = 15  # per onboarding step past its due date
+OVERDUE_STEP_CAP = 45  # at most this much from overdue steps
+TICKET_BANDS = ((6, 25), (3, 10))  # (at least this many tickets in 90 days, points lost)
 USAGE_DROP_BANDS = ((30, 25), (10, 10))  # (usage down at least this %, points lost)
-NO_CONTACT_DAYS = 90          # no contact for more than this many days
+NO_CONTACT_DAYS = 90  # no contact for more than this many days
 NO_CONTACT_POINTS = 10
 HEALTHY_FROM = 75
 WATCH_FROM = 50
-UPSELL_USAGE_GROWTH = 20      # usage up at least this % is an upsell signal, not a health change
+UPSELL_USAGE_GROWTH = 20  # usage up at least this % is an upsell signal, not a health change
 
 # Renewal reminders. A renewal is raised once, at the first milestone it reaches, and then
 # escalated at each later one. A contract that has already ended counts as the 30-day milestone
@@ -48,14 +48,18 @@ class Health:
     upsell: str | None = None
 
 
-def onboarding_plan(closed_on: date, internet: bool, phone: bool, mobile: bool,
-                    today: date) -> list[tuple[str, str, date]]:
+def onboarding_plan(
+    closed_on: date, internet: bool, phone: bool, mobile: bool, today: date
+) -> list[tuple[str, str, date]]:
     """The checklist for a newly closed deal: (key, step, due date). Empty past the window."""
     if (today - closed_on).days > ONBOARDING_WINDOW_DAYS:
         return []
     services = {"internet": internet, "phone": phone, "mobile": mobile}
-    return [(key, name, closed_on + timedelta(days=days)) for key, name, days, needs in ONBOARDING_STEPS
-            if needs is None or services[needs]]
+    return [
+        (key, name, closed_on + timedelta(days=days))
+        for key, name, days, needs in ONBOARDING_STEPS
+        if needs is None or services[needs]
+    ]
 
 
 def is_overdue(due_on: date, done_on: date | None, today: date) -> bool:
@@ -71,8 +75,9 @@ def band_for(score: int) -> str:
     return "At risk"
 
 
-def health(overdue_steps: int, tickets_90d: int, usage_change_pct: int,
-           last_contact_on: date | None, today: date) -> Health:
+def health(
+    overdue_steps: int, tickets_90d: int, usage_change_pct: int, last_contact_on: date | None, today: date
+) -> Health:
     """Score an account from 0 to 100 and say why. Blank last contact means unknown: no points."""
     score = HEALTH_START
     reasons = []
@@ -94,8 +99,7 @@ def health(overdue_steps: int, tickets_90d: int, usage_change_pct: int,
         score -= NO_CONTACT_POINTS
         reasons.append(f"-{NO_CONTACT_POINTS}: no contact for {(today - last_contact_on).days} days")
     score = max(0, score)
-    upsell = (f"Usage up {usage_change_pct}%: offer a bigger plan"
-              if usage_change_pct >= UPSELL_USAGE_GROWTH else None)
+    upsell = f"Usage up {usage_change_pct}%: offer a bigger plan" if usage_change_pct >= UPSELL_USAGE_GROWTH else None
     if not reasons:
         reasons.append("No warning signs")
     return Health(score, band_for(score), reasons, upsell)

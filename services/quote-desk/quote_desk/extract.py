@@ -27,23 +27,44 @@ NEEDS_SCHEMA = {
             "type": ["integer", "null"],
             "enum": [300, 1000, 3000, None],
             "description": "Mbps tier: 300, 1000 or 3000. Pick the closest tier if they gave a speed. "
-                           "1000 if they need internet but gave no speed. null if they do not need internet.",
+            "1000 if they need internet but gave no speed. null if they do not need internet.",
         },
         "phone_lines": {"type": "integer", "description": "Desk/office phone lines, 0 if none"},
         "mobile_lines": {"type": "integer", "description": "Mobile plans, 0 if none"},
-        "mobile_plan": {"type": "string", "enum": ["essential", "unlimited"],
-                        "description": "unlimited only if they ask for unlimited or heavy data, else essential"},
+        "mobile_plan": {
+            "type": "string",
+            "enum": ["essential", "unlimited"],
+            "description": "unlimited only if they ask for unlimited or heavy data, else essential",
+        },
         "static_ip": {"type": "boolean"},
         "managed_wifi": {"type": "boolean"},
         "backup_internet": {"type": "boolean", "description": "Backup or failover internet"},
-        "term_months": {"type": "integer", "enum": [12, 24, 36],
-                        "description": "Contract length they prefer; 36 if not stated"},
-        "notes": {"type": "string",
-                  "description": "One short line on anything that matters but does not fit the fields"},
+        "term_months": {
+            "type": "integer",
+            "enum": [12, 24, 36],
+            "description": "Contract length they prefer; 36 if not stated",
+        },
+        "notes": {
+            "type": "string",
+            "description": "One short line on anything that matters but does not fit the fields",
+        },
     },
-    "required": ["company", "contact_name", "contact_email", "staff", "locations", "internet_speed",
-                 "phone_lines", "mobile_lines", "mobile_plan", "static_ip", "managed_wifi",
-                 "backup_internet", "term_months", "notes"],
+    "required": [
+        "company",
+        "contact_name",
+        "contact_email",
+        "staff",
+        "locations",
+        "internet_speed",
+        "phone_lines",
+        "mobile_lines",
+        "mobile_plan",
+        "static_ip",
+        "managed_wifi",
+        "backup_internet",
+        "term_months",
+        "notes",
+    ],
     "additionalProperties": False,
 }
 
@@ -62,9 +83,14 @@ def parse_notes_simple(notes: str) -> Needs:
     text = notes.replace(",", " ")
     needs = Needs(notes="Read by the simple parser (no Claude key). Check every field.")
     needs.staff = _num(r"(\d+)\s*(?:staff|employees|people)", text)
-    needs.locations = max(1, _num(r"(\d+)\s*(?:locations?|sites?|offices?|stores?|branches|clinics?|shops?|restaurants?)", text, 1))
+    needs.locations = max(
+        1, _num(r"(\d+)\s*(?:locations?|sites?|offices?|stores?|branches|clinics?|shops?|restaurants?)", text, 1)
+    )
     needs.phone_lines = _num(r"(\d+)\s*(?:desk\s*)?(?:phone|voip|landline)s?\s*(?:lines?)?", text)
-    needs.mobile_lines = _num(r"(\d+)\s*(?:unlimited\s*|basic\s*|essential\s*)?(?:mobile|cell|wireless)(?:\s*(?:plans?|lines?|phones?))?", text)
+    needs.mobile_lines = _num(
+        r"(\d+)\s*(?:unlimited\s*|basic\s*|essential\s*)?(?:mobile|cell|wireless)(?:\s*(?:plans?|lines?|phones?))?",
+        text,
+    )
     if re.search(r"unlimited", text, re.I):
         needs.mobile_plan = "unlimited"
     if re.search(r"\b(3\s*gig|3\s*gbps|3000)\b", text, re.I):

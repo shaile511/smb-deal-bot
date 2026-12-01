@@ -1,10 +1,10 @@
 from datetime import date, timedelta
 
 import pytest
+from fakes import TEAMS, FakeLinear, FakeResponse
 
 from account_watch import store, watch
 from account_watch.linear import LinearClient, LinearError, client_from_env
-from fakes import TEAMS, FakeLinear, FakeResponse
 
 TODAY = date(2026, 11, 28)
 
@@ -15,9 +15,17 @@ def engine(tmp_path):
 
 
 def add(engine, **overrides):
-    row = {"company": "Bluewater Physio", "contact_email": "hannah@bluewater.example.com", "contact_name": "Hannah",
-           "closed_on": date(2024, 1, 1), "contract_end": TODAY + timedelta(days=80), "monthly_value": 845.0,
-           "tickets_90d": 7, "usage_change_pct": -35, **overrides}
+    row = {
+        "company": "Bluewater Physio",
+        "contact_email": "hannah@bluewater.example.com",
+        "contact_name": "Hannah",
+        "closed_on": date(2024, 1, 1),
+        "contract_end": TODAY + timedelta(days=80),
+        "monthly_value": 845.0,
+        "tickets_90d": 7,
+        "usage_change_pct": -35,
+        **overrides,
+    }
     saved, _ = store.add_accounts(engine, [row], TODAY)
     return saved[0]
 
@@ -56,12 +64,21 @@ def test_first_seen_at_30_days_is_raised_at_30(engine):
 
 
 def test_renewals_ranked_by_milestone_then_health(engine):
-    add(engine, company="Healthy Soon", contact_email="a@x.example.com", contract_end=TODAY + timedelta(days=5),
-        tickets_90d=0, usage_change_pct=0)
+    add(
+        engine,
+        company="Healthy Soon",
+        contact_email="a@x.example.com",
+        contract_end=TODAY + timedelta(days=5),
+        tickets_90d=0,
+        usage_change_pct=0,
+    )
     add(engine, company="Weak Soon", contact_email="b@x.example.com", contract_end=TODAY + timedelta(days=25))
     add(engine, company="Weak Later", contact_email="c@x.example.com", contract_end=TODAY + timedelta(days=55))
     assert [v.account["company"] for v in watch.renewals(watch.book(engine, TODAY))] == [
-        "Weak Soon", "Healthy Soon", "Weak Later"]
+        "Weak Soon",
+        "Healthy Soon",
+        "Weak Later",
+    ]
 
 
 def test_overdue_step_raised_once_and_closed_when_done(engine):
@@ -122,8 +139,10 @@ def test_without_linear_reminders_stay_local_then_move_to_linear(engine):
     assert session.of("issueUpdate") == []
 
 
-@pytest.mark.parametrize("team_key, team_id", [("", "team1"), ("  ", "team1"), ("ops", "team2"),
-                                               ("operations", "team2"), ("The Deal Bot", "team1")])
+@pytest.mark.parametrize(
+    "team_key, team_id",
+    [("", "team1"), ("  ", "team1"), ("ops", "team2"), ("operations", "team2"), ("The Deal Bot", "team1")],
+)
 def test_team_rule_matches_the_other_tools(team_key, team_id):
     assert LinearClient("k", team_key, FakeLinear()).team()["id"] == team_id
 

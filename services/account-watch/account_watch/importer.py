@@ -10,16 +10,28 @@ import io
 from datetime import date
 
 REQUIRED = ("company", "contact_email", "closed_on", "contract_end")
-OPTIONAL = ("contact_name", "industry", "monthly_value", "internet", "phone", "mobile",
-            "tickets_90d", "usage_change_pct", "last_contact_on")
+OPTIONAL = (
+    "contact_name",
+    "industry",
+    "monthly_value",
+    "internet",
+    "phone",
+    "mobile",
+    "tickets_90d",
+    "usage_change_pct",
+    "last_contact_on",
+)
 MAX_ROWS = 500
 MAX_BYTES = 1_000_000
 YES = {"yes", "y", "true", "1", "x"}
 NO = {"no", "n", "false", "0", ""}
 LIMITS = {"monthly_value": (0, 100_000), "tickets_90d": (0, 999), "usage_change_pct": (-100, 1000)}
 
-TEMPLATE = ",".join(REQUIRED + OPTIONAL) + "\n" + \
-    "Juniper Florist,ava@juniper-florist.example.com,2026-11-20,2028-11-20,Ava Chen,Florist,310,yes,yes,no,0,0,2026-11-25\n"
+TEMPLATE = (
+    ",".join(REQUIRED + OPTIONAL)
+    + "\n"
+    + "Juniper Florist,ava@juniper-florist.example.com,2026-11-20,2028-11-20,Ava Chen,Florist,310,yes,yes,no,0,0,2026-11-25\n"
+)
 
 
 class ImportProblem(ValueError):
@@ -49,9 +61,13 @@ def parse(data: bytes | str) -> list[dict]:
     headers = [(h or "").strip().lower() for h in (reader.fieldnames or [])]
     missing = [c for c in REQUIRED if c not in headers]
     if missing:
-        raise ImportProblem([f"Missing column{'s' if len(missing) > 1 else ''}: {', '.join(missing)}. "
-                             f"The first row must name the columns: {', '.join(REQUIRED)} (and optionally "
-                             f"{', '.join(OPTIONAL)})."])
+        raise ImportProblem(
+            [
+                f"Missing column{'s' if len(missing) > 1 else ''}: {', '.join(missing)}. "
+                f"The first row must name the columns: {', '.join(REQUIRED)} (and optionally "
+                f"{', '.join(OPTIONAL)})."
+            ]
+        )
     rows, problems = [], []
     for n, raw in enumerate(reader, start=2):  # row 1 is the header
         if n - 1 > MAX_ROWS:
@@ -67,8 +83,12 @@ def parse(data: bytes | str) -> list[dict]:
                 problems.append(f"{where}: {field} is empty.")
         if r.get("contact_email") and "@" not in r["contact_email"]:
             problems.append(f"{where}: contact_email {r['contact_email']!r} is not an email address.")
-        row.update(company=r.get("company", ""), contact_email=r.get("contact_email", ""),
-                   contact_name=r.get("contact_name", ""), industry=r.get("industry", ""))
+        row.update(
+            company=r.get("company", ""),
+            contact_email=r.get("contact_email", ""),
+            contact_name=r.get("contact_name", ""),
+            industry=r.get("industry", ""),
+        )
         row["closed_on"] = _date(r.get("closed_on", ""), "closed_on", where, problems)
         row["contract_end"] = _date(r.get("contract_end", ""), "contract_end", where, problems)
         if row["closed_on"] and row["contract_end"] and row["contract_end"] <= row["closed_on"]:
@@ -85,7 +105,9 @@ def parse(data: bytes | str) -> list[dict]:
             try:
                 number = float(value.replace("$", "").replace(",", "")) if field == "monthly_value" else int(value)
             except ValueError:
-                problems.append(f"{where}: {field} {value!r} is not a {'number' if field == 'monthly_value' else 'whole number'}.")
+                problems.append(
+                    f"{where}: {field} {value!r} is not a {'number' if field == 'monthly_value' else 'whole number'}."
+                )
                 continue
             if not low <= number <= high:
                 problems.append(f"{where}: {field} {value} is outside {low} to {high}.")

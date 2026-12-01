@@ -32,11 +32,13 @@ has_claude = bool(os.environ.get("ANTHROPIC_API_KEY"))
 has_linear = bool(os.environ.get("LINEAR_API_KEY"))
 if not (has_claude and has_linear):
     missing = [name for name, ok in [("Claude", has_claude), ("Linear", has_linear)] if not ok]
-    st.info(f"Demo mode for {' and '.join(missing)}: no API key set, so drafts use a template "
-            f"and Linear runs as a dry run.")
+    st.info(
+        f"Demo mode for {' and '.join(missing)}: no API key set, so drafts use a template and Linear runs as a dry run."
+    )
 
-uploaded = st.sidebar.file_uploader("Upload a lead CSV", type="csv",
-                                    help="Columns: " + ", ".join(REQUIRED_COLUMNS) + " (contact_email optional).")
+uploaded = st.sidebar.file_uploader(
+    "Upload a lead CSV", type="csv", help="Columns: " + ", ".join(REQUIRED_COLUMNS) + " (contact_email optional)."
+)
 seed = st.sidebar.number_input("Or generate fake leads (seed)", value=42, step=1)
 top_n = st.sidebar.slider("Show top", 5, 50, 10)
 
@@ -44,8 +46,11 @@ if uploaded is not None:
     leads = pd.read_csv(uploaded, dtype={"contract_end": str})
     problems = check_leads(leads)
     if problems:
-        st.error("This CSV can't be scored yet:\n\n" + "\n".join(f"- {p}" for p in problems[:10])
-                 + (f"\n- ...and {len(problems) - 10} more" if len(problems) > 10 else ""))
+        st.error(
+            "This CSV can't be scored yet:\n\n"
+            + "\n".join(f"- {p}" for p in problems[:10])
+            + (f"\n- ...and {len(problems) - 10} more" if len(problems) > 10 else "")
+        )
         st.stop()
     if "contact_email" not in leads.columns:
         leads["contact_email"] = ""
@@ -79,8 +84,10 @@ for i, row in top.iterrows():
             drafts[title] = f"Subject: {d.subject}\n\n{d.body}"
         if title in drafts:
             drafts[title] = st.text_area(
-                "Edit before sending (nothing is sent from here)", drafts[title],
-                height=220, key=f"text-{i}-{title}",
+                "Edit before sending (nothing is sent from here)",
+                drafts[title],
+                height=220,
+                key=f"text-{i}-{title}",
             )
 
 st.sidebar.divider()
@@ -91,9 +98,13 @@ if st.sidebar.button(label):
         if all(r.status == "dry-run" for r in results):
             st.sidebar.info(f"Dry run: these {len(results)} issues would be created in Linear.")
         else:
-            st.sidebar.success(f"{sum(r.status == 'created' for r in results)} created, "
-                               f"{sum(r.status == 'exists' for r in results)} already there")
+            st.sidebar.success(
+                f"{sum(r.status == 'created' for r in results)} created, "
+                f"{sum(r.status == 'exists' for r in results)} already there"
+            )
         for r in results:
-            st.sidebar.write(f"[{r.status}] [{r.identifier or r.title}]({r.url})" if r.url else f"[{r.status}] {r.title}")
+            st.sidebar.write(
+                f"[{r.status}] [{r.identifier or r.title}]({r.url})" if r.url else f"[{r.status}] {r.title}"
+            )
     except LinearError as exc:
         st.sidebar.error(f"Linear: {exc}")

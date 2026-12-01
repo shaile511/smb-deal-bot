@@ -64,5 +64,5 @@ def test_featured_restaurants_are_in_the_list_and_rank_differently():
     ranked = rank_leads(leads, TODAY).reset_index(drop=True)
     group = ranked.index[ranked["company"] == "Maple & Ember Bistro Group"][0]
     cafe = ranked.index[ranked["company"] == "Corner Lantern Cafe"][0]
-    assert group < 10          # strong prospect lands in the top 10
-    assert cafe > group        # small cafe on a home plan ranks lower
+    assert group < 10  # strong prospect lands in the top 10
+    assert cafe > group  # small cafe on a home plan ranks lower

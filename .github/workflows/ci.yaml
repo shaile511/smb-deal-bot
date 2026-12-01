@@ -5,68 +5,76 @@ on:
   push:
     branches: [main]
 
+# A new push to the same branch cancels the run it replaces.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Read-only token by default. Jobs that need more ask for it explicitly.
+permissions:
+  contents: read
+
+# Actions are pinned to commit SHAs (tags can be moved); Dependabot keeps them current.
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install ruff
+        run: pip install ruff==0.17.6
+      - name: Lint
+        run: ruff check --output-format github services
+      - name: Format
+        run: ruff format --check services
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: lead-radar
+            package: lead_radar
+          - service: quote-desk
+            package: quote_desk
+          - service: account-watch
+            package: account_watch
+    defaults:
+      run:
+        working-directory: services/${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: services/${{ matrix.service }}/requirements*.txt
+      - name: Install
+        run: pip install -r requirements-dev.txt
+      - name: Test with coverage
+        # The floor sits just under today's lowest service (Lead Radar, 86.5%), so coverage can only ratchet up.
+        run: python -m pytest -q tests --cov=${{ matrix.package }} --cov-report=term-missing --cov-fail-under=85
+      - name: Coverage table on the run page
+        if: ${{ !cancelled() }}
+        run: |
+          echo "### ${{ matrix.service }} coverage" >> "$GITHUB_STEP_SUMMARY"
+          python -m coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY" || echo "No coverage data." >> "$GITHUB_STEP_SUMMARY"
+      - name: Build the container image
+        run: docker build -t smb-deal-bot/${{ matrix.service }}:ci .
+
   helm:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: azure/setup-helm@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
       - name: Lint the chart
-        run: helm lint deploy/helm/smb-deal-bot
+        run: helm lint --strict deploy/helm/smb-deal-bot --set leadRadar.enabled=true --set quoteDesk.enabled=true --set accountWatch.enabled=true
       - name: Render the chart
         run: helm template smb-deal-bot deploy/helm/smb-deal-bot --set leadRadar.enabled=true --set quoteDesk.enabled=true --set accountWatch.enabled=true > rendered.yaml
       - name: Validate against Kubernetes schemas
         run: |
           curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz
           ./kubeconform -strict -summary rendered.yaml
-
-  lead-radar:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: services/lead-radar
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install
-        run: pip install -r requirements-dev.txt
-      - name: Test
-        run: python -m pytest -q tests
-      - name: Build the container image
-        run: docker build -t smb-deal-bot/lead-radar:ci .
-
-  quote-desk:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: services/quote-desk
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install
-        run: pip install -r requirements-dev.txt
-      - name: Test
-        run: python -m pytest -q tests
-      - name: Build the container image
-        run: docker build -t smb-deal-bot/quote-desk:ci .
-
-  account-watch:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: services/account-watch
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install
-        run: pip install -r requirements-dev.txt
-      - name: Test
-        run: python -m pytest -q tests
-      - name: Build the container image
-        run: docker build -t smb-deal-bot/account-watch:ci .

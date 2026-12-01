@@ -126,8 +126,13 @@ class LinearClient:
         return data["issue"]
 
 
-def push_leads(leads: list[dict], drafts: dict[str, str] | None = None, client: LinearClient | None = None,
-               team_key: str | None = None, dry_run: bool = False) -> list[Result]:
+def push_leads(
+    leads: list[dict],
+    drafts: dict[str, str] | None = None,
+    client: LinearClient | None = None,
+    team_key: str | None = None,
+    dry_run: bool = False,
+) -> list[Result]:
     """Create one Linear issue per lead. `drafts` maps the issue title (one contact at one company)
     to an email body; a company name also works, for older callers."""
     drafts = drafts or {}
@@ -144,7 +149,9 @@ def push_leads(leads: list[dict], drafts: dict[str, str] | None = None, client: 
             results.append(Result(title, "exists", existing["identifier"], existing["url"]))
             continue
         issue = client.create_issue(
-            team_id, title, issue_description(lead, drafts.get(title, drafts.get(lead["company"]))),
+            team_id,
+            title,
+            issue_description(lead, drafts.get(title, drafts.get(lead["company"]))),
             issue_priority(int(lead["score"])),
         )
         results.append(Result(title, "created", issue["identifier"], issue["url"]))
