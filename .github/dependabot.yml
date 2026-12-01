@@ -27,3 +27,11 @@ updates:
       - /services/account-watch
     schedule:
       interval: weekly
+    groups:
+      base-images:
+        patterns: ["*"]
+    # Moving to a new Python (3.12 -> 3.13) is a planned upgrade, not a weekly bump: the pinned libraries
+    # must support it first. Patch-level image refreshes (security fixes) still come through.
+    ignore:
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
