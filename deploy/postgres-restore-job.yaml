@@ -1,0 +1,68 @@
+# Restore the newest backup from the postgres-backup CronJob into the chart's Postgres.
+# It overwrites the current data (the dump uses --clean). Run it with:
+#   kubectl -n smb-deal-bot delete job postgres-restore --ignore-not-found
+#   kubectl -n smb-deal-bot apply -f deploy/postgres-restore-job.yaml
+#   kubectl -n smb-deal-bot logs -f job/postgres-restore
+# To restore an older file, set BACKUP_FILE below to its name (list them in the job's log).
+# Assumes the chart defaults: Secret smb-deal-bot-secrets, database and user "dealbot".
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: postgres-restore
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: postgres-restore
+        smb-deal-bot/db-access: "true"
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - name: backups
+          persistentVolumeClaim:
+            claimName: postgres-backups
+      containers:
+        - name: restore
+          image: postgres:16-alpine
+          env:
+            - name: PGHOST
+              value: postgres
+            - name: PGDATABASE
+              value: dealbot
+            - name: PGUSER
+              value: dealbot
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: smb-deal-bot-secrets
+                  key: POSTGRES_PASSWORD
+            - name: BACKUP_FILE
+              value: "" # empty: the newest one
+          command:
+            - sh
+            - -euc
+            - |
+              echo "Backups on the volume:"; ls -1t /backups
+              file="${BACKUP_FILE:+/backups/$BACKUP_FILE}"
+              file="${file:-$(ls -1t /backups/*.sql.gz | head -n 1)}"
+              echo "Restoring $file"
+              gunzip -c "$file" | psql --set ON_ERROR_STOP=1 --quiet
+              echo "restore ok: $file"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: backups
+              mountPath: /backups
+              readOnly: true

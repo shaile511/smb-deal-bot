@@ -114,6 +114,9 @@ jobs:
       - name: Install the chart
         run: |
           kubectl create namespace $NS
+          # Kubernetes refuses any pod here that doesn't meet the "restricted" Pod Security Standard
+          # (non-root, no privilege escalation, all capabilities dropped, seccomp on).
+          kubectl label namespace $NS pod-security.kubernetes.io/enforce=restricted
           # A throwaway password; no API keys, so every service runs in demo mode.
           kubectl -n $NS create secret generic smb-deal-bot-secrets --from-literal=POSTGRES_PASSWORD="$(openssl rand -hex 16)"
           helm install smb-deal-bot deploy/helm/smb-deal-bot -n $NS \
@@ -121,22 +124,44 @@ jobs:
             --set leadRadar.enabled=true --set quoteDesk.enabled=true --set accountWatch.enabled=true \
             --wait --timeout 5m
           kubectl -n $NS get pods
+          # Test pods run in their own namespace, outside the restricted one and outside the app's network rules.
+          kubectl create namespace probe
       - name: Every app answers its health check
         run: |
           for svc in lead-radar quote-desk account-watch; do
-            kubectl -n $NS run "probe-$svc" --rm -i --restart=Never --pod-running-timeout=2m --image=curlimages/curl:8.22.0@sha256:58adaa4e8dca9c988bae2aba4ab3434a0bb2da16bbe3f92dec39ec7785166777 -- \
-              curl -fsS --retry 5 --retry-connrefused "http://$svc/_stcore/health"
+            kubectl -n probe run "probe-$svc" --rm -i --restart=Never --pod-running-timeout=2m --image=curlimages/curl:8.22.0@sha256:58adaa4e8dca9c988bae2aba4ab3434a0bb2da16bbe3f92dec39ec7785166777 -- \
+              curl -fsS --retry 5 --retry-connrefused "http://$svc.$NS/_stcore/health"
             echo " <- $svc"
           done
       - name: Every CronJob completes when run by hand
         run: |
-          for cj in quote-desk-followups account-watch-daily account-watch-digest; do
+          for cj in quote-desk-followups account-watch-daily account-watch-digest postgres-backup; do
             kubectl -n $NS create job "$cj-smoke" --from=cronjob/$cj
           done
-          for cj in quote-desk-followups account-watch-daily account-watch-digest; do
+          for cj in quote-desk-followups account-watch-daily account-watch-digest postgres-backup; do
             kubectl -n $NS wait --for=condition=complete "job/$cj-smoke" --timeout=180s
             kubectl -n $NS logs "job/$cj-smoke" | tail -5
           done
+          kubectl -n $NS logs job/postgres-backup-smoke | grep -q "backup ok:"
+      - name: The backup restores
+        run: |
+          # An untested backup is a hope, not a backup: restore the one just taken.
+          kubectl -n $NS apply -f deploy/postgres-restore-job.yaml
+          kubectl -n $NS wait --for=condition=complete job/postgres-restore --timeout=120s
+          kubectl -n $NS logs job/postgres-restore | tail -3
+      - name: The network rules block what they should
+        run: |
+          # Control: the same probe can open an allowed port, so a failure below means "blocked", not "broken probe".
+          kubectl -n probe run nc-control --rm -i --restart=Never --pod-running-timeout=2m --image=busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec -- \
+            nc -z -w 5 lead-radar.$NS 80
+          # Postgres must refuse a pod without the db-access label...
+          if kubectl -n probe run nc-postgres --rm -i --restart=Never --pod-running-timeout=2m --image=busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec -- \
+              nc -z -w 5 postgres.$NS 5432; then
+            echo "::error::A pod outside the allow-list reached Postgres"; exit 1
+          fi
+          echo "Postgres refused an unlisted pod, as it should"
+          # ...while the web apps stay reachable (checked above), and the apps that need the database reached it
+          # (the CronJobs above completed).
       - name: Show what went wrong
         if: failure()
         run: |

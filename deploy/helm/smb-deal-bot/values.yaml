@@ -13,6 +13,12 @@ postgres:
   database: dealbot
   user: dealbot
   storage: 1Gi
+  # Nightly pg_dump to its own volume. Restore steps: docs/adr/0003 and the main README.
+  backup:
+    enabled: true
+    schedule: "0 6 * * *" # 06:00 UTC, 1 AM Eastern
+    keepDays: 7
+    storage: 1Gi
   resources:
     requests:
       cpu: 100m
@@ -20,6 +26,11 @@ postgres:
     limits:
       cpu: 500m
       memory: 512Mi
+
+# Only let pods talk to each other where a rule allows it (Postgres from the two apps that use it, HTTP to the
+# web apps). Needs a network plugin that enforces NetworkPolicy; kind's default one does.
+networkPolicy:
+  enabled: true
 
 # Services are switched on as they are built.
 leadRadar:

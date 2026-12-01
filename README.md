@@ -91,6 +91,30 @@ No kind needed: Docker Desktop has Kubernetes built in. In Docker Desktop, open 
 
 By default the chart starts Postgres only. Turn a service on with `--set leadRadar.enabled=true` (or `quoteDesk`, `accountWatch`). `imageTag` is required whenever a service is on.
 
+## Security and backups
+
+- **Locked-down pods.** Every pod runs as a non-root user with no Linux capabilities, no privilege escalation,
+  a read-only filesystem (only `/tmp` is writable) and no Kubernetes API token. That meets the "restricted"
+  [Pod Security Standard](https://kubernetes.io/docs/concepts/security/pod-security-standards/). To have
+  Kubernetes enforce it on your cluster:
+  `kubectl label namespace smb-deal-bot pod-security.kubernetes.io/enforce=restricted`
+- **Network rules.** Pods accept no connections unless a rule allows it. Postgres only accepts the pods labelled
+  `smb-deal-bot/db-access=true` (Quote Desk, Account Watch, their jobs, the backup). Lead Radar, which has no
+  database, can't reach it. The web apps accept HTTP on their port. This needs a network plugin that enforces
+  NetworkPolicy: kind's default one does from kind v0.24; Docker Desktop's does not, so there the rules are ignored.
+- **Nightly backup.** The `postgres-backup` CronJob runs `pg_dump` at 06:00 UTC into the `postgres-backups`
+  volume and keeps 7 days. To restore the newest backup (this overwrites current data):
+
+  ```powershell
+  kubectl -n smb-deal-bot delete job postgres-restore --ignore-not-found
+  kubectl -n smb-deal-bot apply -f deploy/postgres-restore-job.yaml
+  kubectl -n smb-deal-bot logs -f job/postgres-restore
+  ```
+
+  CI takes a backup and restores it on every PR, so the restore path is tested, not just written down.
+  These backups live on the same cluster: they protect against mistakes and bad data, not against losing the
+  cluster. See [ADR 0003](docs/adr/0003-pod-security-network-policy-backups.md).
+
 ## Quality checks
 
 Every pull request runs, in GitHub Actions:
@@ -99,7 +123,8 @@ Every pull request runs, in GitHub Actions:
 - each service's tests with an 85% coverage floor, then a container image build
 - `helm lint --strict`, a full render, and kubeconform against the Kubernetes schemas
 - a deploy test: build the images, scan them with Trivy, install the whole chart into a throwaway kind
-  cluster, check every app's health endpoint and run every CronJob once
+  cluster with the "restricted" Pod Security Standard enforced, check every app's health endpoint, run every
+  CronJob once, take a database backup and restore it, and check that Postgres refuses pods it shouldn't trust
 
 Run the same checks locally from a service folder:
 
