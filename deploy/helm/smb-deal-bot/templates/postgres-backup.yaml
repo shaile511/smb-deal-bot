@@ -7,6 +7,8 @@ metadata:
   name: postgres-backups
   labels:
     {{- include "smb-deal-bot.labels" . | nindent 4 }}
+  # On storage that binds on first use (kind's default), this stays Pending until the first backup runs, so
+  # `helm --wait` would wait on it; wait for the Deployments and StatefulSet instead.
   annotations:
     # Keep the backups if the chart is uninstalled.
     helm.sh/resource-policy: keep

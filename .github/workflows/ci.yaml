@@ -121,8 +121,13 @@ jobs:
           kubectl -n $NS create secret generic smb-deal-bot-secrets --from-literal=POSTGRES_PASSWORD="$(openssl rand -hex 16)"
           helm install smb-deal-bot deploy/helm/smb-deal-bot -n $NS \
             -f deploy/helm/values-local-images.yaml --set imageTag=$TAG \
-            --set leadRadar.enabled=true --set quoteDesk.enabled=true --set accountWatch.enabled=true \
-            --wait --timeout 5m
+            --set leadRadar.enabled=true --set quoteDesk.enabled=true --set accountWatch.enabled=true
+          # Not helm --wait: it also waits for the backup volume to bind, and kind's storage only binds a volume
+          # when the first pod uses it (the first backup). Wait for the workloads themselves instead.
+          kubectl -n $NS rollout status statefulset/postgres --timeout=5m
+          for d in lead-radar quote-desk account-watch; do
+            kubectl -n $NS rollout status deployment/$d --timeout=5m
+          done
           kubectl -n $NS get pods
           # Test pods run in their own namespace, outside the restricted one and outside the app's network rules.
           kubectl create namespace probe
