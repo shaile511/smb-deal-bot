@@ -49,7 +49,7 @@ services/        one folder per service (Lead Radar, Quote Desk, Account Watch)
 data/            fake-data rules and sources (the generator is services/lead-radar/lead_radar/generate.py)
 deploy/helm/     one Helm chart for the whole stack
 deploy/kind/     config for a free local Kubernetes cluster
-docs/            planning notes, Linear setup, architecture decisions (docs/adr)
+docs/            planning notes, Linear setup, architecture decisions (docs/adr), plain-language notes (docs/learn)
 ```
 
 ## Run it locally on Kubernetes
