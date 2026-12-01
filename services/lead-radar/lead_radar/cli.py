@@ -1,7 +1,7 @@
 """Command line: rank leads, draft emails for the top ones and push them to Linear.
 
-    python -m lead_radar.cli --top 10            # dry run unless LINEAR_API_KEY is set
-    python -m lead_radar.cli --top 10 --dry-run  # never touches Linear
+python -m lead_radar.cli --top 10            # dry run unless LINEAR_API_KEY is set
+python -m lead_radar.cli --top 10 --dry-run  # never touches Linear
 """
 
 from __future__ import annotations
@@ -11,7 +11,6 @@ import os
 import sys
 
 import pandas as pd
-
 from dotenv import find_dotenv, load_dotenv
 
 from .drafts import draft_email

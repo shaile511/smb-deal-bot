@@ -31,9 +31,12 @@ class LinearClient:
 
     def _gql(self, query: str, variables: dict) -> dict:
         try:
-            resp = self.session.post(API_URL, json={"query": query, "variables": variables},
-                                     headers={"Authorization": self.api_key, "Content-Type": "application/json"},
-                                     timeout=TIMEOUT)
+            resp = self.session.post(
+                API_URL,
+                json={"query": query, "variables": variables},
+                headers={"Authorization": self.api_key, "Content-Type": "application/json"},
+                timeout=TIMEOUT,
+            )
             if resp.status_code == 401 or resp.status_code == 400 and "authentication" in resp.text.lower():
                 raise LinearError("Linear rejected the API key. Check LINEAR_API_KEY in your .env.")
             resp.raise_for_status()
@@ -59,15 +62,26 @@ class LinearClient:
                 match = [t for t in teams if wanted in (t["key"].lower(), t["name"].lower())]
                 if not match:
                     keys = ", ".join(t["key"] for t in teams)
-                    raise LinearError(f"Linear team {self.team_key!r} not found. Your teams: {keys}. Set "
-                                      "LINEAR_TEAM_KEY in your .env to one of those, or leave it blank for the first team.")
+                    raise LinearError(
+                        f"Linear team {self.team_key!r} not found. Your teams: {keys}. Set "
+                        "LINEAR_TEAM_KEY in your .env to one of those, or leave it blank for the first team."
+                    )
                 self._team = match[0]
         return self._team
 
     def create_issue(self, title: str, description: str, due: date, priority: int) -> dict:
-        data = self._gql(CREATE_MUTATION, {"input": {
-            "teamId": self.team()["id"], "title": title, "description": description,
-            "dueDate": due.isoformat(), "priority": priority}})["issueCreate"]
+        data = self._gql(
+            CREATE_MUTATION,
+            {
+                "input": {
+                    "teamId": self.team()["id"],
+                    "title": title,
+                    "description": description,
+                    "dueDate": due.isoformat(),
+                    "priority": priority,
+                }
+            },
+        )["issueCreate"]
         if not data["success"]:
             raise LinearError("Linear did not create the issue.")
         return data["issue"]

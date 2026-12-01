@@ -1,9 +1,15 @@
 import requests
 
-STATES = {"nodes": [{"id": "s-done", "name": "Done", "type": "completed"},
-                    {"id": "s-cancel", "name": "Canceled", "type": "canceled"}]}
-TEAMS = [{"id": "team1", "key": "THE", "name": "The Deal Bot", "states": STATES},
-         {"id": "team2", "key": "OPS", "name": "Operations", "states": STATES}]
+STATES = {
+    "nodes": [
+        {"id": "s-done", "name": "Done", "type": "completed"},
+        {"id": "s-cancel", "name": "Canceled", "type": "canceled"},
+    ]
+}
+TEAMS = [
+    {"id": "team1", "key": "THE", "name": "The Deal Bot", "states": STATES},
+    {"id": "team2", "key": "OPS", "name": "Operations", "states": STATES},
+]
 
 
 class FakeResponse:
@@ -36,8 +42,12 @@ class FakeLinear:
             data = {"teams": {"nodes": self.teams}}
         elif "issueCreate" in q:
             n = sum("issueCreate" in c["query"] for c in self.calls)
-            data = {"issueCreate": {"success": True, "issue": {
-                "id": f"i{n}", "identifier": f"THE-{n}", "url": f"https://linear.example.com/THE-{n}"}}}
+            data = {
+                "issueCreate": {
+                    "success": True,
+                    "issue": {"id": f"i{n}", "identifier": f"THE-{n}", "url": f"https://linear.example.com/THE-{n}"},
+                }
+            }
         elif "commentCreate" in q:
             data = {"commentCreate": {"success": True}}
         else:

@@ -39,8 +39,19 @@ def test_digest_on_an_empty_book(tmp_path):
 
 def test_long_sections_are_cut_at_ten(tmp_path):
     e = store.get_engine(f"sqlite:///{tmp_path / 'many.db'}")
-    store.add_accounts(e, [{"company": f"Co {i}", "contact_email": f"c{i}@x.example.com", "closed_on": date(2024, 1, 1),
-                            "contract_end": TODAY + timedelta(days=20 + i)} for i in range(13)], TODAY)
+    store.add_accounts(
+        e,
+        [
+            {
+                "company": f"Co {i}",
+                "contact_email": f"c{i}@x.example.com",
+                "closed_on": date(2024, 1, 1),
+                "contract_end": TODAY + timedelta(days=20 + i),
+            }
+            for i in range(13)
+        ],
+        TODAY,
+    )
     assert "• and 3 more in the dashboard" in digest.build(e, TODAY)
 
 
@@ -56,8 +67,20 @@ def stand_in():
             if self.path == "/slack/bad":
                 status, reply = 404, b"no_service"
             elif self.path == "/linear":
-                status, reply = 200, json.dumps({"data": {"teams": {"nodes": [
-                    {"id": "t1", "key": "THE", "name": "The Deal Bot", "states": {"nodes": []}}]}}}).encode()
+                status, reply = (
+                    200,
+                    json.dumps(
+                        {
+                            "data": {
+                                "teams": {
+                                    "nodes": [
+                                        {"id": "t1", "key": "THE", "name": "The Deal Bot", "states": {"nodes": []}}
+                                    ]
+                                }
+                            }
+                        }
+                    ).encode(),
+                )
             else:
                 status, reply = 200, b"ok"
             self.send_response(status)

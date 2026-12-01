@@ -69,8 +69,17 @@ def test_term_discount_and_install_fee():
 
 
 def dental(extra="0"):
-    return quote(extra, company="Maple Ridge Dental", locations=2, internet_speed=1000, phone_lines=12,
-                 mobile_lines=6, managed_wifi=True, backup_internet=True, term_months=36)
+    return quote(
+        extra,
+        company="Maple Ridge Dental",
+        locations=2,
+        internet_speed=1000,
+        phone_lines=12,
+        mobile_lines=6,
+        managed_wifi=True,
+        backup_internet=True,
+        term_months=36,
+    )
 
 
 def test_dental_quote_adds_up_exactly():

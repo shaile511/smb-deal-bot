@@ -86,8 +86,9 @@ def featured_leads(today: date) -> list[dict]:
     ]
 
 
-def generate_leads(count: int = 200, seed: int = 42, today: date | None = None,
-                   include_featured: bool = True) -> pd.DataFrame:
+def generate_leads(
+    count: int = 200, seed: int = 42, today: date | None = None, include_featured: bool = True
+) -> pd.DataFrame:
     """Return `count` fictional small businesses. Same seed gives the same list.
 
     With include_featured, the two hand-written restaurants replace the last two random rows.
@@ -99,7 +100,7 @@ def generate_leads(count: int = 200, seed: int = 42, today: date | None = None,
 
     rows = []
     for _ in range(count):
-        (low, high), = rng.choices([b for b, _ in SIZE_BANDS], weights=[w for _, w in SIZE_BANDS])
+        ((low, high),) = rng.choices([b for b, _ in SIZE_BANDS], weights=[w for _, w in SIZE_BANDS])
         employees = rng.randint(low, high)
         # Sites per business: no public Canadian figure found, so this is a guess.
         # Tiny shops have one site; only larger firms commonly spread out.

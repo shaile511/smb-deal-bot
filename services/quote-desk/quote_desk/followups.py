@@ -53,9 +53,12 @@ class LinearClient:
 
     def _gql(self, query: str, variables: dict) -> dict:
         try:
-            resp = self.session.post(API_URL, json={"query": query, "variables": variables},
-                                     headers={"Authorization": self.api_key, "Content-Type": "application/json"},
-                                     timeout=TIMEOUT)
+            resp = self.session.post(
+                API_URL,
+                json={"query": query, "variables": variables},
+                headers={"Authorization": self.api_key, "Content-Type": "application/json"},
+                timeout=TIMEOUT,
+            )
             if resp.status_code == 401 or resp.status_code == 400 and "authentication" in resp.text.lower():
                 raise LinearError("Linear rejected the API key. Check LINEAR_API_KEY in your .env.")
             resp.raise_for_status()
@@ -79,23 +82,35 @@ class LinearClient:
                 match = [t for t in teams if wanted in (t["key"].lower(), t["name"].lower())]
                 if not match:
                     keys = ", ".join(t["key"] for t in teams)
-                    raise LinearError(f"Linear team {self.team_key!r} not found. Your teams: {keys}. Set "
-                                      "LINEAR_TEAM_KEY in your .env to one of those, or leave it blank for the first team.")
+                    raise LinearError(
+                        f"Linear team {self.team_key!r} not found. Your teams: {keys}. Set "
+                        "LINEAR_TEAM_KEY in your .env to one of those, or leave it blank for the first team."
+                    )
                 self._team = match[0]
         return self._team
 
     def create_issue(self, title: str, description: str, due: date) -> dict:
-        data = self._gql(CREATE_MUTATION, {"input": {
-            "teamId": self.team()["id"], "title": title, "description": description,
-            "dueDate": due.isoformat(), "priority": 2}})["issueCreate"]
+        data = self._gql(
+            CREATE_MUTATION,
+            {
+                "input": {
+                    "teamId": self.team()["id"],
+                    "title": title,
+                    "description": description,
+                    "dueDate": due.isoformat(),
+                    "priority": 2,
+                }
+            },
+        )["issueCreate"]
         if not data["success"]:
             raise LinearError("Linear did not create the issue.")
         return data["issue"]
 
     def close_issue(self, issue_id: str, note: str) -> None:
         states = self.team()["states"]["nodes"]
-        target = next((s for s in states if s["type"] == "canceled"), None) or \
-            next((s for s in states if s["type"] == "completed"), None)
+        target = next((s for s in states if s["type"] == "canceled"), None) or next(
+            (s for s in states if s["type"] == "completed"), None
+        )
         self._gql(COMMENT_MUTATION, {"input": {"issueId": issue_id, "body": note}})
         if target:
             self._gql(UPDATE_MUTATION, {"id": issue_id, "input": {"stateId": target["id"]}})
@@ -125,8 +140,7 @@ def run_due(engine, today: date | None = None, linear: LinearClient | None = Non
     return done
 
 
-def client_replied(engine, quote_id: int, linear: LinearClient | None = None,
-                   today: date | None = None) -> int:
+def client_replied(engine, quote_id: int, linear: LinearClient | None = None, today: date | None = None) -> int:
     """Close the quote's Linear issues, then stop its follow-ups. Returns how many issues were closed.
 
     Each issue is closed before its follow-up is marked stopped, so if Linear fails part way the

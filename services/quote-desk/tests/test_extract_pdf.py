@@ -10,8 +10,10 @@ from quote_desk.extract import extract_needs, parse_notes_simple
 from quote_desk.pdf import render_pdf
 from quote_desk.quote import Needs, build_quote
 
-NOTES = ("Spoke with Sam at Harbour Bakery (sam@harbour.example.com). 3 locations, 25 staff. "
-         "Need 1 gig internet, 8 phone lines, 4 unlimited mobile plans, a static IP and backup. 2 year term.")
+NOTES = (
+    "Spoke with Sam at Harbour Bakery (sam@harbour.example.com). 3 locations, 25 staff. "
+    "Need 1 gig internet, 8 phone lines, 4 unlimited mobile plans, a static IP and backup. 2 year term."
+)
 
 
 def test_simple_parser_reads_the_basics():
@@ -59,16 +61,43 @@ def local_api():
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             seen.append(body)
             if body.get("tool_choice", {}).get("type") in ("tool", "any"):
-                status, reply = 400, {"type": "error", "error": {"type": "invalid_request_error", "message":
-                                      'tool_choice: type "tool" and "any" are not supported for this model.'}}
+                status, reply = (
+                    400,
+                    {
+                        "type": "error",
+                        "error": {
+                            "type": "invalid_request_error",
+                            "message": 'tool_choice: type "tool" and "any" are not supported for this model.',
+                        },
+                    },
+                )
             else:
-                needs = Needs(company="Harbour Bakery", contact_name="Sam", locations=3, staff=25,
-                              internet_speed=1000, phone_lines=8, mobile_lines=4, mobile_plan="unlimited",
-                              static_ip=True, backup_internet=True, term_months=24).to_dict()
-                status, reply = 200, {"id": "msg_1", "type": "message", "role": "assistant",
-                                      "model": body["model"], "stop_reason": "end_turn", "stop_sequence": None,
-                                      "content": [{"type": "text", "text": json.dumps(needs)}],
-                                      "usage": {"input_tokens": 10, "output_tokens": 10}}
+                needs = Needs(
+                    company="Harbour Bakery",
+                    contact_name="Sam",
+                    locations=3,
+                    staff=25,
+                    internet_speed=1000,
+                    phone_lines=8,
+                    mobile_lines=4,
+                    mobile_plan="unlimited",
+                    static_ip=True,
+                    backup_internet=True,
+                    term_months=24,
+                ).to_dict()
+                status, reply = (
+                    200,
+                    {
+                        "id": "msg_1",
+                        "type": "message",
+                        "role": "assistant",
+                        "model": body["model"],
+                        "stop_reason": "end_turn",
+                        "stop_sequence": None,
+                        "content": [{"type": "text", "text": json.dumps(needs)}],
+                        "usage": {"input_tokens": 10, "output_tokens": 10},
+                    },
+                )
             data = json.dumps(reply).encode()
             self.send_response(status)
             self.send_header("Content-Type", "application/json")

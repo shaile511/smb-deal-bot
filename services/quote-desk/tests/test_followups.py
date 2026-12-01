@@ -5,10 +5,16 @@ import requests
 
 from quote_desk import followups, store
 
-STATES = {"nodes": [{"id": "s-done", "name": "Done", "type": "completed"},
-                    {"id": "s-cancel", "name": "Canceled", "type": "canceled"}]}
-TEAMS = [{"id": "team1", "key": "THE", "name": "The Deal Bot", "states": STATES},
-         {"id": "team2", "key": "OPS", "name": "Operations", "states": STATES}]
+STATES = {
+    "nodes": [
+        {"id": "s-done", "name": "Done", "type": "completed"},
+        {"id": "s-cancel", "name": "Canceled", "type": "canceled"},
+    ]
+}
+TEAMS = [
+    {"id": "team1", "key": "THE", "name": "The Deal Bot", "states": STATES},
+    {"id": "team2", "key": "OPS", "name": "Operations", "states": STATES},
+]
 
 
 class FakeSession:
@@ -27,8 +33,12 @@ class FakeSession:
             data = {"teams": {"nodes": self.teams}}
         elif "issueCreate" in q:
             n = sum("issueCreate" in c["query"] for c in self.calls)
-            data = {"issueCreate": {"success": True, "issue": {
-                "id": f"i{n}", "identifier": f"THE-{n}", "url": f"https://linear.example.com/THE-{n}"}}}
+            data = {
+                "issueCreate": {
+                    "success": True,
+                    "issue": {"id": f"i{n}", "identifier": f"THE-{n}", "url": f"https://linear.example.com/THE-{n}"},
+                }
+            }
         elif "commentCreate" in q:
             data = {"commentCreate": {"success": True}}
         else:
@@ -56,8 +66,9 @@ def engine(tmp_path):
 
 
 def send(engine, sent=date(2026, 11, 2)):
-    return store.save_quote(engine, {"company": "Harbour Bakery", "contact_name": "Sam"},
-                            {"lines": []}, 512.4, sent_on=sent)
+    return store.save_quote(
+        engine, {"company": "Harbour Bakery", "contact_name": "Sam"}, {"lines": []}, 512.4, sent_on=sent
+    )
 
 
 def test_quote_numbers_and_schedule(engine):
@@ -104,13 +115,16 @@ def test_missing_team_is_a_friendly_error(engine):
         followups.run_due(engine, date(2026, 11, 30), followups.LinearClient("k", "AUTO", FakeSession()))
 
 
-@pytest.mark.parametrize("team_key, team_id", [
-    ("", "team1"),             # blank, as .env.example ships it: first team
-    ("  ", "team1"),
-    ("ops", "team2"),          # key, any case
-    ("operations", "team2"),   # name, any case
-    ("The Deal Bot", "team1"),
-])
+@pytest.mark.parametrize(
+    "team_key, team_id",
+    [
+        ("", "team1"),  # blank, as .env.example ships it: first team
+        ("  ", "team1"),
+        ("ops", "team2"),  # key, any case
+        ("operations", "team2"),  # name, any case
+        ("The Deal Bot", "team1"),
+    ],
+)
 def test_team_rule_matches_lead_radar(team_key, team_id):
     assert followups.LinearClient("k", team_key, FakeSession()).team()["id"] == team_id
 

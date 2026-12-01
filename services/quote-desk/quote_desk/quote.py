@@ -43,7 +43,7 @@ class Needs:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, data: dict) -> "Needs":
+    def from_dict(cls, data: dict) -> Needs:
         known = {k: data[k] for k in cls.__dataclass_fields__ if k in data}
         return cls(**known)
 
@@ -109,8 +109,16 @@ def _lines(needs: Needs) -> list[Line]:
     def add(product: pb.Product, qty: int, description: str | None = None) -> None:
         if qty <= 0:
             return
-        lines.append(Line(product.code, description or product.name, qty, product.price,
-                          money(product.price * qty), product.cost * qty))
+        lines.append(
+            Line(
+                product.code,
+                description or product.name,
+                qty,
+                product.price,
+                money(product.price * qty),
+                product.cost * qty,
+            )
+        )
 
     if needs.internet_speed:
         add(pb.INTERNET[int(needs.internet_speed)], locs)
@@ -133,23 +141,25 @@ def build_quote(needs: Needs, extra_discount: Decimal | float | str = 0) -> Quot
     adjustments: list[Adjustment] = []
     warnings: list[str] = []
 
-    list_monthly = sum((l.monthly for l in lines), Decimal("0"))
-    cost = sum((l.cost for l in lines), Decimal("0"))
+    list_monthly = sum((line.monthly for line in lines), Decimal("0"))
+    cost = sum((line.cost for line in lines), Decimal("0"))
     running = list_monthly
 
     # 2. Volume
-    phones = [l for l in lines if l.code == pb.PHONE_LINE.code]
+    phones = [line for line in lines if line.code == pb.PHONE_LINE.code]
     for threshold, credit in pb.PHONE_VOLUME_CREDIT:
         if phones and phones[0].quantity >= threshold:
             amount = money(credit * phones[0].quantity)
             adjustments.append(Adjustment(f"Multi-line credit: {phones[0].quantity} phone lines x ${credit}", -amount))
             running -= amount
             break
-    mobiles = [l for l in lines if l.code.startswith("MOB")]
+    mobiles = [line for line in lines if line.code.startswith("MOB")]
     for threshold, pct in pb.MOBILE_VOLUME_DISCOUNT:
         if mobiles and mobiles[0].quantity >= threshold:
             amount = money(mobiles[0].monthly * pct)
-            adjustments.append(Adjustment(f"Multi-line discount: {mobiles[0].quantity} mobile plans, {pct:.0%}", -amount))
+            adjustments.append(
+                Adjustment(f"Multi-line discount: {mobiles[0].quantity} mobile plans, {pct:.0%}", -amount)
+            )
             running -= amount
             break
 
@@ -198,5 +208,6 @@ def build_quote(needs: Needs, extra_discount: Decimal | float | str = 0) -> Quot
     if not lines:
         warnings.append("Nothing to quote yet: add internet, phone lines or mobile plans.")
 
-    return Quote(lines, adjustments, money(list_monthly), monthly, cost, one_time, needs.term_months,
-                 extra, applied, warnings)
+    return Quote(
+        lines, adjustments, money(list_monthly), monthly, cost, one_time, needs.term_months, extra, applied, warnings
+    )

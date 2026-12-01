@@ -40,8 +40,16 @@ class Score:
         self.reasons.append(f"+{points} {reason}" if points >= 0 else f"{points} {reason}")
 
 
-REQUIRED_COLUMNS = ["company", "contact_name", "city", "industry", "employees", "locations",
-                    "current_provider", "contract_end"]
+REQUIRED_COLUMNS = [
+    "company",
+    "contact_name",
+    "city",
+    "industry",
+    "employees",
+    "locations",
+    "current_provider",
+    "contract_end",
+]
 
 # Contract end dates people actually type: 2027-02, 2027-02-15, 2027/02, 02/2027.
 _YEAR_FIRST = re.compile(r"^(\d{4})[-/](\d{1,2})(?:[-/]\d{1,2})?$")
